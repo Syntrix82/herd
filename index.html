@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WurmHerder herd book</title>
+<style>
+/* VOICE  a working herd book, calm and exact; the herd's numbers come first
+   IDEA   a stockman's ledger kept at the edge of a pen
+   PICTURE a pasture band: layered hills, a pen fence, the herd's key figures over it
+   COLOUR pasture green ground, hay gold accent, paper white; the trait tiers keep their fixed colours
+   TYPE   system sans, tabular figures; LAYOUT band, tabs, table and animal card side by side */
+:root {
+  color-scheme: light dark;
+  --bg: #f4f3ee; --panel: #ffffff; --ink: #1b2420; --muted: #5d6a63; --line: #dfe2da;
+  --band: #1f4430; --band-2: #2c5a3f; --band-ink: #f3f6f1; --band-muted: #b9cdbf;
+  --accent: #2e6b48; --accent-soft: #e4efe7; --hay: #d9a441; --hay-soft: #f7ecd2;
+  --bad: #a4342a; --bad-soft: #f6e2df; --warn: #835400; --warn-soft: #f6ecd5; --rare: #5b3f9a; --rare-soft: #ece6f7;
+  --shadow: 0 1px 2px rgba(20,40,30,.06), 0 4px 14px rgba(20,40,30,.05);
+  /* Trait tiers (Trait.Tier, fixed 2026-12-06): green, light green, white, light red, red. */
+  --t-best: #ffffff; --t-best-bg: #1e7b3c; --t-good: #23683a; --t-good-bg: #dcf1e1;
+  --t-bad: #a4342a; --t-bad-bg: #f8e0dc; --t-worst: #ffffff; --t-worst-bg: #b3261e;
+  --t-best-ink: #1e7b3c; --t-worst-ink: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111613; --panel: #1a201c; --ink: #e6ebe5; --muted: #99a69e; --line: #2b332e;
+    --band: #173323; --band-2: #1f4430; --accent: #7cc39b; --accent-soft: #1f3329; --hay: #e2b45a; --hay-soft: #33291a;
+    --bad: #f08b80; --bad-soft: #3a2220; --warn: #e5b85a; --warn-soft: #362c17; --rare: #b9a2ec; --rare-soft: #2a2340; --shadow: none;
+    --t-best: #ffffff; --t-best-bg: #2e8b4e; --t-good: #9fd8b3; --t-good-bg: #1f3329;
+    --t-bad: #f0968c; --t-bad-bg: #3a2220; --t-worst: #ffffff; --t-worst-bg: #c0392b;
+    --t-best-ink: #5fd38a; --t-worst-ink: #ff6f61;
+  }
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; }
+.band { position: relative; background: var(--band); color: var(--band-ink); overflow: hidden; }
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.head-in { position: relative; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end; justify-content: space-between;
+  max-width: 1440px; margin: 0 auto; padding: 28px max(3vw, 16px) 8px; }
+h1 { font-size: clamp(24px, 3.2vw, 36px); line-height: 1.1; margin: 0; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.sub { color: var(--band-muted); margin-top: 6px; }
+.world { display: inline-flex; gap: 8px; align-items: center; color: var(--band-muted); }
+.world[hidden] { display: none; }
+.world select { background: rgba(255,255,255,.12); color: var(--band-ink); border-color: rgba(255,255,255,.3); }
+.world select option { color: #1b2420; background: #fff; }
+.figures { position: relative; display: flex; flex-wrap: wrap; gap: 10px; max-width: 1440px; margin: 0 auto; padding: 10px max(3vw, 16px) 26px; }
+.fig-item { background: rgba(10,30,20,.42); border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 8px 14px; min-width: 120px; backdrop-filter: blur(2px); }
+.fig-item b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.fig-item span { color: var(--band-muted); font-size: 12px; }
+.fig-item.hay b { color: var(--hay); }
+nav { position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; padding: 6px max(3vw, 16px); background: var(--panel); border-bottom: 1px solid var(--line); overflow-x: auto; }
+nav button { font: inherit; background: none; border: 0; border-radius: 999px; color: var(--muted); padding: 7px 14px; cursor: pointer; white-space: nowrap; min-height: 36px; }
+nav button:hover { color: var(--ink); background: var(--accent-soft); }
+nav button[aria-selected=true] { color: #fff; background: var(--accent); font-weight: 600; }
+@media (prefers-color-scheme: dark) { nav button[aria-selected=true] { color: #0f1a14; } }
+button:focus-visible, select:focus-visible, input:focus-visible, .link:focus-visible { outline: 2px solid var(--hay); outline-offset: 2px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; max-width: 1440px; margin: 0 auto; padding: 12px max(3vw, 16px) 0; color: var(--muted); }
+.controls label { display: inline-flex; gap: 6px; align-items: center; }
+select, input[type=number], input[type=search] {
+  font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; min-height: 32px;
+}
+input[type=number] { width: 76px; }
+input[type=search] { min-width: 200px; flex: 1 1 200px; }
+input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+main { max-width: 1440px; margin: 0 auto; padding: 14px max(3vw, 16px) 48px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.layout > .card:last-child { position: sticky; top: 60px; max-height: calc(100vh - 76px); overflow: auto; }
+@media (max-width: 1100px) { .layout > .card:last-child { position: static; max-height: none; } }
+.card > h2 { font-size: 13px; margin: 0; padding: 14px 16px 0; color: var(--accent); font-weight: 650; }
+.card > h2:first-child { font-size: 20px; color: var(--ink); padding-top: 16px; }
+.pad { padding: 10px 16px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.filters label { display: inline-flex; gap: 6px; align-items: center; }
+.filters .count { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scroll { overflow: auto; max-height: calc(100vh - 230px); }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 600; font-size: 12px; cursor: pointer; user-select: none; white-space: nowrap; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+th[data-dir=asc]::after { content: " \25B2"; } th[data-dir=desc]::after { content: " \25BC"; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--accent-soft); }
+tbody tr.sel { background: var(--hay-soft); box-shadow: inset 3px 0 0 var(--hay); }
+.chip { display: inline-block; padding: 0 7px; margin: 1px 3px 1px 0; border-radius: 999px; font-size: 12px; line-height: 20px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.chip.neg { background: var(--bad-soft); color: var(--bad); }
+.chip.rare { background: var(--rare-soft); color: var(--rare); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.chip.dim { background: transparent; color: var(--muted); border: 1px dashed var(--line); }
+.chip.t-best { background: var(--t-best-bg); color: var(--t-best); font-weight: 600; }
+.chip.t-good { background: var(--t-good-bg); color: var(--t-good); }
+.chip.t-neutral { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.chip.t-bad { background: var(--t-bad-bg); color: var(--t-bad); }
+.chip.t-worst { background: var(--t-worst-bg); color: var(--t-worst); font-weight: 600; }
+.t-best { color: var(--t-best-ink); font-weight: 600; } .t-good { color: var(--t-good); }
+.t-bad { color: var(--t-bad); } .t-worst { color: var(--t-worst-ink); font-weight: 600; }
+.muted { color: var(--muted); }
+.bad { color: var(--bad); }
+a, .link { color: var(--accent); cursor: pointer; text-decoration: none; }
+a:hover, .link:hover { text-decoration: underline; }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+.traits-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; font-size: 13px; }
+.bar { position: relative; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; min-width: 90px; }
+.bar > span { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 4px; }
+.bar.neg > span { background: var(--bad); }
+.stats { display: flex; gap: 12px; flex-wrap: wrap; padding: 14px 16px; }
+.stat { border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; min-width: 120px; }
+.stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 12px; }
+.tree ul { list-style: none; margin: 0; padding-left: 20px; border-left: 2px solid var(--accent-soft); }
+.tree > ul { padding-left: 0; border-left: 0; }
+.tree li { padding: 4px 0; }
+.empty { padding: 28px 16px; color: var(--muted); }
+.note { font-size: 12px; color: var(--muted); padding: 0 16px 14px; }
+.adv-group h3 { font-size: 13px; margin: 16px 16px 4px; color: var(--accent); }
+.adv-group ul { margin: 0; padding: 0 16px 4px 34px; }
+.calc { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.calc label { display: inline-flex; gap: 8px; align-items: center; }
+.pedigree { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(4, auto); gap: 6px 10px; padding: 10px 16px 14px; font-size: 13px; }
+.ped { border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; overflow-wrap: anywhere; }
+.ped.parent { grid-row: span 2; display: flex; flex-direction: column; justify-content: center; border-left: 3px solid var(--accent); }
+.ped small { display: block; color: var(--muted); font-size: 11px; }
+.ped.none { color: var(--muted); border-style: dashed; border-left-width: 1px; }
+.due { padding: 9px 14px; border-bottom: 1px solid var(--line); background: var(--hay-soft); color: var(--warn); }
+.loading { max-width: 640px; margin: 48px auto; padding: 0 16px; color: var(--muted); font-size: 16px; }
+footer { color: var(--muted); font-size: 12px; max-width: 1440px; margin: 0 auto; padding: 0 max(3vw, 16px) 28px; }
+@media (max-width: 600px) {
+  .figures { gap: 6px; } .fig-item { min-width: 0; flex: 1 1 40%; padding: 6px 10px; } .fig-item b { font-size: 18px; }
+  table { font-size: 13px; } th, td { padding: 6px 7px; }
+  .scroll { max-height: none; }
+}
+@media (prefers-reduced-motion: no-preference) { .scene .cloud { animation: drift 60s linear infinite alternate; } }
+@keyframes drift { from { transform: translateX(-30px); } to { transform: translateX(30px); } }
+</style>
+</head>
+<body>
+<header class="band">
+  <svg class="scene" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b3b2a"/><stop offset="1" stop-color="#2f5e42"/></linearGradient>
+      <linearGradient id="hillA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7a52"/><stop offset="1" stop-color="#2c5a3d"/></linearGradient>
+      <linearGradient id="hillB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6544"/><stop offset="1" stop-color="#21482f"/></linearGradient>
+      <pattern id="fence" width="46" height="40" patternUnits="userSpaceOnUse">
+        <rect x="20" y="4" width="5" height="36" rx="1" fill="#8a6a45"/><rect x="20" y="4" width="2" height="36" fill="#a98559"/>
+      </pattern>
+    </defs>
+    <rect width="1200" height="220" fill="url(#sky)"/>
+    <circle cx="1010" cy="58" r="34" fill="#e8c46a" opacity=".55"/>
+    <g class="cloud" fill="#ffffff" opacity=".08"><ellipse cx="300" cy="48" rx="90" ry="16"/><ellipse cx="360" cy="40" rx="60" ry="14"/><ellipse cx="760" cy="70" rx="110" ry="14"/></g>
+    <path d="M0 150 C160 110 300 128 430 120 C600 108 700 86 860 104 C990 118 1080 96 1200 110 V220 H0Z" fill="url(#hillA)" opacity=".7"/>
+    <g fill="#183626"><rect x="905" y="96" width="5" height="22"/><circle cx="907" cy="88" r="16"/><circle cx="930" cy="98" r="11"/><rect x="928" y="104" width="4" height="14"/></g>
+    <path d="M0 176 C180 150 340 168 520 158 C700 148 860 136 1020 150 C1100 157 1160 150 1200 146 V220 H0Z" fill="url(#hillB)"/>
+    <rect x="0" y="168" width="1200" height="40" fill="url(#fence)" opacity=".55"/>
+    <rect x="0" y="176" width="1200" height="4" fill="#8a6a45" opacity=".55"/><rect x="0" y="192" width="1200" height="4" fill="#8a6a45" opacity=".55"/>
+    <path d="M0 204 C240 194 520 206 760 198 C940 192 1080 200 1200 196 V220 H0Z" fill="#183626"/>
+  </svg>
+  <div class="head-in">
+    <div><h1 id="title">Herd book</h1><div class="sub" id="subtitle"></div></div>
+    <label class="world" id="worldBox" hidden>World <select id="world"></select></label>
+  </div>
+  <div class="figures" id="figures"></div>
+</header>
+<nav id="tabs" role="tablist"></nav>
+<div class="controls">
+  <label>Trait values <select id="preset"></select></label>
+  <label>Breeder AH <input id="ah" type="number" min="0" max="100" step="1"></label>
+  <label><input id="sameHerd" type="checkbox"> Only pair within a herd</label>
+  <label><input id="skipNeg" type="checkbox"> Leave out negative carriers</label>
+  <label title="Wurm Unlimited's server counts two animals that both have no recorded father (or mother) as inbred"><input id="wild" type="checkbox"> Two animals with no parents count as inbred</label>
+</div>
+<main id="main"><div class="loading" id="loading">Loading the herd…</div></main>
+<footer id="footer"></footer>
+
+<script type="application/json" id="herder-data">"@HERDER_DATA@"</script>
+<script>/*
+ * WurmHerder's breeding model for the viewer: a line-by-line port of
+ * net.wurmweave.herder.core.Inheritance (the server's Traits.calcNewTraits with a breeder, from
+ * Wurm Unlimited; docs/mechanics.md) and of PairAdvisor's inbreeding rule. It uses the same
+ * java.util.Random sequence and the same seed per pair, so the viewer shows exactly the game's
+ * numbers. InheritanceJsTest checks that against the Java code.
+ */
+(function (root) {
+  "use strict";
+
+  var TWO24 = 16777216, TWO48 = 281474976710656;
+  var MH = 0x5DE, ML = 0xECE66D; // 0x5DEECE66D split into 24-bit halves
+
+  /** java.util.Random, exactly. The seed is a BigInt (a Java long). */
+  function JRandom(seed) {
+    var s = (BigInt(seed) ^ 0x5DEECE66Dn) & 0xFFFFFFFFFFFFn;
+    this.hi = Number(s >> 24n);
+    this.lo = Number(s & 0xFFFFFFn);
+  }
+  JRandom.prototype.next = function (bits) {
+    var p = this.lo * ML + 0xB;
+    var lo = p % TWO24;
+    var hi = (this.hi * ML + this.lo * MH + Math.floor(p / TWO24)) % TWO24;
+    this.hi = hi;
+    this.lo = lo;
+    return Math.floor((hi * TWO24 + lo) / Math.pow(2, 48 - bits)) | 0;
+  };
+  JRandom.prototype.nextInt = function (bound) {
+    var r = this.next(31);
+    var m = bound - 1;
+    if ((bound & m) === 0) return Math.floor(bound * r / 2147483648);
+    for (var u = r; ((u - (r = u % bound) + m) | 0) < 0; u = this.next(31)) { /* reject */ }
+    return r;
+  };
+  JRandom.prototype.nextBoolean = function () { return this.next(1) !== 0; };
+
+  /** Long.hashCode of a non-negative bit mask below 2^53. */
+  function longHash(v) {
+    var lo = v % 4294967296, hi = Math.floor(v / 4294967296);
+    return (lo ^ hi) | 0;
+  }
+
+  /** The seed Inheritance.simulate uses: Objects.hash(bits(m), bits(f), inbred, slots) * 31L + 7. */
+  function seedFor(motherBits, fatherBits, inbred, slots) {
+    var h = 1;
+    h = (Math.imul(31, h) + longHash(motherBits)) | 0;
+    h = (Math.imul(31, h) + longHash(fatherBits)) | 0;
+    h = (Math.imul(31, h) + (inbred ? 1231 : 1237)) | 0;
+    h = (Math.imul(31, h) + slots) | 0;
+    return BigInt(h) * 31n + 7n;
+  }
+
+  function slots(breederAh) { return Math.min(8, Math.max(1, Math.trunc(breederAh / 10))); }
+
+  /**
+   * @param traits the export's trait list, in ordinal order
+   * @param mother, father arrays of booleans by ordinal
+   */
+  function child(rand, traits, mother, father, inbred, maxTraits) {
+    var maxPoints = maxTraits * 60, allocated = 0;
+    var pool = [], available = [];
+    for (var i = 0; i < traits.length; i++) {
+      var t = traits[i];
+      if (t.kind === "NEUTRAL") continue;
+      var m = !!mother[i], f = !!father[i], w;
+      if (m && f) w = 50;
+      else if (m) w = 30;
+      else if (f) w = 20;
+      else { if (!t.rare) available.push(i); continue; }
+      allocated += w;
+      if (inbred && t.kind === "NEGATIVE") w += 10;
+      pool.push([i, w]);
+    }
+    var left = maxPoints - allocated, n;
+    if (left > 0) {
+      var tries = Math.ceil(left / 50.0);
+      for (var x = 0; x < tries && available.length > 0; x++) {
+        if (rand.nextBoolean()) {
+          var pick = available.splice(rand.nextInt(available.length), 1)[0];
+          var nw = 20;
+          if (traits[pick].kind === "NEGATIVE") { nw -= maxTraits; if (inbred) nw += 10; }
+          pool.push([pick, nw]);
+        }
+      }
+      n = maxTraits;
+    } else {
+      n = Math.max(Math.min(pool.length, maxTraits), 3 + rand.nextInt(3));
+    }
+    var out = [];
+    for (var s = 0; s < n && pool.length > 0; s++) {
+      var sum = 0;
+      for (var a = 0; a < pool.length; a++) sum += pool[a][1];
+      if (sum <= 0) break;
+      var r = rand.nextInt(sum), acc = 0, chosen = -1;
+      for (var b = 0; b < pool.length; b++) {
+        acc += pool[b][1];
+        if (acc > r) { chosen = b; break; }
+      }
+      if (chosen < 0) break;
+      out.push(pool[chosen][0]);
+      pool.splice(chosen, 1);
+    }
+    return out;
+  }
+
+  function bits(traits, set) {
+    var v = 0;
+    for (var i = 0; i < traits.length; i++) if (set[i] && traits[i].kind !== "NEUTRAL") v += Math.pow(2, i);
+    return v;
+  }
+
+  /** Odds of each trait (by ordinal) in the foal, like Inheritance.Odds. */
+  function simulate(traits, mother, father, inbred, nSlots, draws) {
+    var m = [], f = [];
+    for (var i = 0; i < traits.length; i++) {
+      m.push(!!mother[i] && traits[i].kind !== "NEUTRAL");
+      f.push(!!father[i] && traits[i].kind !== "NEUTRAL");
+    }
+    var rand = new JRandom(seedFor(bits(traits, m), bits(traits, f), inbred, nSlots));
+    var counts = new Array(traits.length).fill(0), anyNegative = 0, total = 0;
+    for (var d = 0; d < draws; d++) {
+      var c = child(rand, traits, m, f, inbred, nSlots), neg = false;
+      for (var k = 0; k < c.length; k++) {
+        counts[c[k]]++;
+        if (traits[c[k]].kind === "NEGATIVE") neg = true;
+      }
+      if (neg) anyNegative++;
+      total += c.length;
+    }
+    var chance = {};
+    for (var j = 0; j < counts.length; j++) if (counts[j] > 0) chance[j] = counts[j] / draws;
+    return { chance: chance, anyNegative: anyNegative / draws, expectedTraits: total / draws, slots: nSlots };
+  }
+
+  /** A cache in front of simulate, keyed like Inheritance's. */
+  function Model(traits, draws) {
+    this.traits = traits;
+    this.draws = draws || 2500;
+    this.byCode = {};
+    for (var i = 0; i < traits.length; i++) this.byCode[traits[i].code] = i;
+    this.cache = new Map();
+  }
+  Model.prototype.set = function (codes) {
+    var s = new Array(this.traits.length).fill(false);
+    for (var i = 0; i < codes.length; i++) { var o = this.byCode[codes[i]]; if (o !== undefined) s[o] = true; }
+    return s;
+  };
+  Model.prototype.odds = function (motherCodes, fatherCodes, inbred, breederAh) {
+    var m = this.set(motherCodes), f = this.set(fatherCodes), n = slots(breederAh);
+    var key = bits(this.traits, m) + "|" + bits(this.traits, f) + "|" + inbred + "|" + n;
+    var hit = this.cache.get(key);
+    if (hit) return hit;
+    var o = simulate(this.traits, m, f, inbred, n, this.draws);
+    this.cache.set(key, o);
+    return o;
+  };
+  Model.prototype.cached = function (motherCodes, fatherCodes, inbred, breederAh) {
+    var key = bits(this.traits, this.set(motherCodes)) + "|" + bits(this.traits, this.set(fatherCodes)) + "|" + inbred + "|" + slots(breederAh);
+    return this.cache.has(key);
+  };
+  /** Expected value of the foal under a preset ({code: value}). */
+  Model.prototype.value = function (odds, values) {
+    var v = 0;
+    for (var o in odds.chance) v += odds.chance[o] * (values[this.traits[o].code] || 0);
+    return v;
+  };
+
+  /** PairAdvisor.inbred, from the exported motherKey / fatherKey. */
+  function inbred(a, b, wild) {
+    if (a.motherId === b.id || a.fatherId === b.id || b.motherId === a.id || b.fatherId === a.id) return true;
+    return same(a.fatherKey, b.fatherKey, wild) || same(a.motherKey, b.motherKey, wild);
+  }
+  function same(x, y, wild) {
+    if (x == null || y == null || x !== y) return false;
+    return x !== "none" || wild;
+  }
+
+  var api = { JRandom: JRandom, seedFor: seedFor, slots: slots, simulate: simulate, Model: Model, inbred: inbred };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.HerderModel = api;
+})(typeof window !== "undefined" ? window : this);
+</script>
+<script>
+(function () {
+  "use strict";
+  var embedded = JSON.parse(document.getElementById("herder-data").textContent);
+  if (typeof embedded !== "string") start(embedded); else loadSite();
+
+  function say(text) {
+    var m = document.getElementById("main");
+    while (m.firstChild) m.removeChild(m.firstChild);
+    var d = document.createElement("div");
+    d.className = "loading";
+    d.textContent = text;
+    m.appendChild(d);
+  }
+  function getJson(url) {
+    return fetch(url, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+  /** The web site (Publish online): data/worlds.json lists the published worlds; ?world= picks one, else the latest. */
+  function loadSite() {
+    if (location.protocol === "file:") { say("This viewer has no data in it. Export from WurmHerder in the game."); return; }
+    getJson("data/worlds.json?t=" + Date.now()).then(function (m) {
+      var worlds = (m && m.schema === "wurm-herder-site" && Array.isArray(m.worlds) ? m.worlds : []).filter(function (w) {
+        return w && typeof w.world === "string" && typeof w.file === "string" && /^data\/[a-z0-9_-]+\.json$/.test(w.file);
+      });
+      if (!worlds.length) { say("No herd has been published here yet."); return; }
+      var want = new URLSearchParams(location.search).get("world");
+      var pick = worlds.filter(function (w) { return w.world === want; })[0]
+        || worlds.slice().sort(function (x, y) { return (y.exportedAt || 0) - (x.exportedAt || 0); })[0];
+      if (worlds.length > 1) {
+        var sel = document.getElementById("world");
+        worlds.forEach(function (w) {
+          var o = document.createElement("option");
+          o.value = w.world; o.textContent = w.world; o.selected = w === pick;
+          sel.appendChild(o);
+        });
+        sel.addEventListener("change", function () { location.search = "?world=" + encodeURIComponent(sel.value); });
+        document.getElementById("worldBox").hidden = false;
+      }
+      return getJson(pick.file + "?v=" + encodeURIComponent(pick.exportedAt || Date.now())).then(start);
+    }).catch(function () { say("The herd could not be loaded. Try again in a minute."); });
+  }
+
+  function start(D) {
+  if (!D || D.schema !== "wurm-herder-export" || D.format !== 1) { say("This herd was saved in a format this page does not know."); return; }
+  // A published copy leaves out player names, the deed and positions (Publish online's scrub).
+  D.animals.forEach(function (a) {
+    ["name", "brand", "caredBy", "notes", "colour", "herd", "label", "localLabel", "refusalNote"].forEach(function (k) { if (typeof a[k] !== "string") a[k] = ""; });
+    if (!Array.isArray(a.history)) a.history = [];
+  });
+  D.breedings.forEach(function (b) { if (typeof b.breeder !== "string") b.breeder = ""; });
+  var hasHome = !!D.homeArea || D.hasHomeArea === true;
+
+  // ----- helpers -----
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+    el.appendChild(typeof c === "object" ? c : document.createTextNode(String(c)));
+  }
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+  function pct(x) { return x == null ? "" : (x * 100 < 1 && x > 0 ? "<1" : Math.round(x * 100)) + "%"; }
+  function num(x, d) { return x == null ? "" : Number(x).toFixed(d || 0); }
+  function when(ms) { return ms > 0 ? new Date(ms).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : ""; }
+  function ago(ms) {
+    if (!(ms > 0)) return "";
+    var d = (D.exportedAt - ms) / 3600000;
+    if (d < 1) return "under an hour before export";
+    if (d < 48) return Math.round(d) + " h before export";
+    return Math.round(d / 24) + " days before export";
+  }
+  function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : ""; }
+
+  // ----- data -----
+  var traits = D.traits, model = new HerderModel.Model(traits, D.model.draws);
+  var traitByCode = {}; traits.forEach(function (t) { traitByCode[t.code] = t; });
+  var byId = new Map(); D.animals.forEach(function (a) { byId.set(a.id, a); });
+  var children = new Map();
+  D.animals.forEach(function (a) {
+    [a.motherId, a.fatherId].forEach(function (p) {
+      if (p !== -10 && byId.has(p)) { if (!children.has(p)) children.set(p, []); children.get(p).push(a); }
+    });
+  });
+  var presets = {}; D.presets.forEach(function (p) { presets[p.name] = p.values; });
+  var opts = {
+    preset: presets[D.settings.activePreset] ? D.settings.activePreset : D.presets[0].name,
+    ah: D.breederAh, sameHerd: D.settings.onlySameHerd, skipNeg: D.settings.skipNegativeCarriers, wild: D.settings.wildPairsInbred
+  };
+  function values() { return presets[opts.preset] || {}; }
+  function score(a) {
+    if (a.inspectedAh < 0) return null;
+    var v = values(), s = 0;
+    a.traits.forEach(function (c) { s += v[c] || 0; });
+    return s;
+  }
+  function known(a, t) { return a.traits.indexOf(t.code) >= 0 || (a.inspectedAh >= 0 && (t.index >= 0 ? a.inspectedAh - 20 > t.index : a.inspectedAh >= 84)); }
+  function label(id, name) {
+    if (id !== -10 && byId.has(id)) return byId.get(id).label;
+    return name || "";
+  }
+
+  // ----- header -----
+  document.title = (D.deed ? D.deed + " herd book" : "Herd book") + " – " + D.world;
+  document.getElementById("title").textContent = document.title;
+  document.getElementById("subtitle").textContent = (D.public ? "Published " : "Exported ") + when(D.exportedAt)
+    + (D.character ? " by " + D.character : "")
+    + (D.characterAh > 0 ? " (Animal Husbandry " + num(D.characterAh, 1) + ")" : "") + " · " + D.animals.length + " animals in the book";
+  document.getElementById("footer").textContent = "WurmHerder " + D.mod.version + ". Odds are simulated with Wurm Unlimited's breeding rule ("
+    + D.model.draws + " foals per pair); Wurm Online may differ, see the Self-check tab. Timers (pregnancy, mood) are as of the "
+    + (D.public ? "upload. This copy leaves out player names, the deed and where animals stand." : "export.");
+  (function figures() {
+    var herd = D.animals.filter(function (a) { return a.tracked && a.status === "ALIVE"; });
+    var fem = herd.filter(function (a) { return a.sex === "FEMALE"; }).length, mal = herd.filter(function (a) { return a.sex === "MALE"; }).length;
+    var preg = D.animals.filter(function (a) { return expecting(a); }).length;
+    var due = D.animals.filter(function (a) { return expecting(a) && a.dueTo > D.exportedAt && a.dueFrom - D.exportedAt < 2 * 864e5; }).length;
+    var best = D.pairs.length ? D.pairs[0].value : null;
+    var box = document.getElementById("figures");
+    [[herd.length, "animals in the herd"], [fem + " · " + mal, "females · males"], [preg, "pregnant"], [due, "due within 2 days", due > 0],
+      [best == null ? "–" : num(best, 1), "best pair's expected value"]].forEach(function (f) {
+      box.appendChild(h("div", { class: "fig-item" + (f[2] ? " hay" : "") }, h("b", { text: f[0] }), h("span", { text: f[1] })));
+    });
+  })();
+
+  var presetSel = document.getElementById("preset");
+  D.presets.forEach(function (p) { presetSel.appendChild(h("option", { value: p.name, text: p.name, selected: p.name === opts.preset })); });
+  var ahIn = document.getElementById("ah"); ahIn.value = Math.round(opts.ah * 10) / 10;
+  var sameIn = document.getElementById("sameHerd"); sameIn.checked = opts.sameHerd;
+  var negIn = document.getElementById("skipNeg"); negIn.checked = opts.skipNeg;
+  var wildIn = document.getElementById("wild"); wildIn.checked = opts.wild;
+  function changed() {
+    opts.preset = presetSel.value; opts.ah = Math.max(0, Math.min(100, Number(ahIn.value) || 0));
+    opts.sameHerd = sameIn.checked; opts.skipNeg = negIn.checked; opts.wild = wildIn.checked;
+    ranking = null; render();
+  }
+  [presetSel, ahIn, sameIn, negIn, wildIn].forEach(function (el) { el.addEventListener("change", changed); });
+
+  // ----- pairs (PairAdvisor.candidates / rank) -----
+  function candidates() {
+    var f = [], m = [];
+    D.animals.forEach(function (a) {
+      if (!a.tracked || a.unbreedable) return;
+      if (opts.skipNeg && a.traits.some(function (c) { return traitByCode[c] && traitByCode[c].kind === "NEGATIVE"; })) return;
+      (a.sex === "FEMALE" ? f : m).push(a);
+    });
+    var out = [];
+    f.forEach(function (x) { m.forEach(function (y) {
+      if (x.group !== y.group) return;
+      if (opts.sameHerd && x.herd.toLowerCase() !== y.herd.toLowerCase()) return;
+      out.push([x, y]);
+    }); });
+    return out;
+  }
+  function evaluate(mo, fa) {
+    var inb = HerderModel.inbred(mo, fa, opts.wild);
+    var o = model.odds(mo.traits, fa.traits, inb, opts.ah);
+    return { mother: mo, father: fa, odds: o, value: model.value(o, values()), inbred: inb,
+      coverage: Math.min(mo.traitCoverage, fa.traitCoverage), waits: mo.waits.concat(fa.waits) };
+  }
+  function order(a, b) {
+    return (b.value - a.value) || (a.odds.anyNegative - b.odds.anyNegative) || (a.mother.id - b.mother.id) || (a.father.id - b.father.id);
+  }
+  var ranking = null, rankJob = 0;
+  /** Ranks in slices so the page stays responsive; calls back with progress and the result. */
+  function rank(cb) {
+    if (ranking) { cb(ranking, 1); return; }
+    var job = ++rankJob, list = candidates(), out = [], i = 0;
+    (function step() {
+      if (job !== rankJob) return;
+      var until = performance.now() + 40;
+      while (i < list.length && performance.now() < until) { out.push(evaluate(list[i][0], list[i][1])); i++; }
+      if (i < list.length) { cb(null, i / list.length); setTimeout(step, 0); return; }
+      out.sort(order); ranking = out; cb(out, 1);
+    })();
+  }
+
+  // ----- tabs -----
+  var tabs = [["herd", "Herd"], ["pairs", "Pairs"], ["calc", "Pair calculator"], ["family", "Family"],
+    ["advice", "Advice (" + D.advice.length + ")"], ["breedings", "Breedings"], ["check", "Self-check"]];
+  var state = { tab: "herd", selected: null, sort: { key: "value", dir: "desc" }, filter: { q: "", herd: "*", group: "*", sex: "*", gone: false },
+    calc: { mother: null, father: null } };
+  var nav = document.getElementById("tabs");
+  function renderTabs() {
+    clear(nav);
+    tabs.forEach(function (t) {
+      nav.appendChild(h("button", { role: "tab", "aria-selected": String(state.tab === t[0]), text: t[1],
+        onclick: function () { state.tab = t[0]; render(); } }));
+    });
+  }
+  function select(id) { state.selected = id; state.tab = "herd"; render(); }
+  function animalLink(id, name) {
+    if (id !== -10 && byId.has(id)) return h("span", { class: "link", text: byId.get(id).label, onclick: function () { select(id); } });
+    return name ? h("span", { text: name }) : h("span", { class: "muted", text: "unknown" });
+  }
+  var TIER_ORDER = { BEST: 0, GOOD: 1, NEUTRAL: 2, BAD: 3, WORST: 4 };
+  var TIER_NAME = { BEST: "best", GOOD: "good", NEUTRAL: "neutral", BAD: "bad", WORST: "worst" };
+  /** The CSS class of a trait's colour band (Trait.Tier). */
+  function tierClass(t) { return "t-" + (TIER_NAME[t.tier] || "neutral"); }
+  /** Trait chips coloured by tier, best first (green, light green, white, light red, red). */
+  function chips(codes) {
+    return codes.filter(function (c) { return traitByCode[c]; }).map(function (c) { return traitByCode[c]; })
+      .sort(function (x, y) { return TIER_ORDER[x.tier] - TIER_ORDER[y.tier] || x.ordinal - y.ordinal; })
+      .map(function (t) {
+        return h("span", { class: "chip " + tierClass(t), title: t.text + " – " + t.effect + (t.rare ? " (rare)" : ""), text: (t.kind === "NEGATIVE" ? "−" : "") + t.code });
+      });
+  }
+  function flags(a) {
+    var out = [];
+    if (a.status !== "ALIVE") out.push(h("span", { class: "chip dim", text: a.status.toLowerCase() }));
+    if (a.pregnant) out.push(h("span", { class: "chip warn", text: a.dueFrom > 0 ? "due " + new Date(a.dueFrom).toLocaleDateString() : "pregnant" }));
+    a.conditions.forEach(function (c) { out.push(h("span", { class: "chip " + (c === "diseased" || c === "starving" ? "neg" : "dim"), text: c })); });
+    if (a.inspectedAh < 0) out.push(h("span", { class: "chip dim", text: "not examined" }));
+    return out;
+  }
+
+  // ----- herd tab -----
+  var columns = [
+    { key: "label", name: "Name", get: function (a) { return a.label.toLowerCase(); }, cell: function (a) { return a.label; } },
+    { key: "herd", name: "Herd", get: function (a) { return a.herd.toLowerCase(); }, cell: function (a) { return a.herd || h("span", { class: "muted", text: "–" }); } },
+    { key: "species", name: "Species", get: function (a) { return a.species; }, cell: function (a) { return a.species; } },
+    { key: "sex", name: "Sex", get: function (a) { return a.sex; }, cell: function (a) { return a.sex === "FEMALE" ? "F" : a.sex === "MALE" ? "M" : "?"; } },
+    { key: "age", name: "Age", get: function (a) { return ["YOUNG","ADOLESCENT","MATURE","AGED","OLD","VENERABLE","UNKNOWN"].indexOf(a.age); }, cell: function (a) { return a.age === "UNKNOWN" ? "" : a.age.toLowerCase(); } },
+    { key: "traits", name: "Traits", get: function (a) { return a.traits.length; }, cell: function (a) { return chips(a.traits); } },
+    { key: "points", name: "Pts", num: true, get: function (a) { return a.traitPoints == null ? -1 : a.traitPoints; }, cell: function (a) { return a.traitPoints >= 0 ? a.traitPoints : ""; } },
+    { key: "value", name: "Value", num: true, get: function (a) { var s = score(a); return s == null ? -1e9 : s; }, cell: function (a) { var s = score(a); return s == null ? "" : s; } },
+    { key: "cover", name: "Known", num: true, get: function (a) { return a.traitCoverage; }, cell: function (a) { return pct(a.traitCoverage); } },
+    { key: "flags", name: "Status", get: function (a) { return (a.pregnant ? 0 : 1) + a.status; }, cell: flags },
+    { key: "examined", name: "Examined", get: function (a) { return a.examinedAt; }, cell: function (a) { return a.examinedAt > 0 ? new Date(a.examinedAt).toLocaleDateString() : ""; } }
+  ];
+  function visibleAnimals() {
+    var f = state.filter, q = f.q.trim().toLowerCase();
+    return D.animals.filter(function (a) {
+      if (!f.gone && a.status !== "ALIVE") return false;
+      if (f.herd === "*" && !a.tracked) return false;
+      if (f.herd === "Pregnant" && !expecting(a, D.exportedAt)) return false;
+      if (f.herd === "Penned" && (!a.inHomeArea || a.penStatus !== "PENNED")) return false;
+      if (f.herd === "Not penned" && (!a.inHomeArea || a.penStatus !== "NOT_PENNED")) return false;
+      if (D.herds.includes(f.herd) && a.herd.toLowerCase() !== f.herd.toLowerCase()) return false;
+      if (f.group !== "*" && a.group !== f.group) return false;
+      if (f.sex !== "*" && a.sex !== f.sex) return false;
+      if (q && (a.label + " " + a.name + " " + a.species + " " + a.traits.join(" ") + " " + a.colour + " " + a.brand).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+  function herdTab(root) {
+    var f = state.filter;
+    var groups = Array.from(new Set(D.animals.map(function (a) { return a.group; }).filter(Boolean))).sort();
+    var herdSel = h("select", { onchange: function (e) { f.herd = e.target.value; render(); } },
+      h("option", { value: "*", text: "Tracked animals", selected: f.herd === "*" }),
+      h("option", { value: "**", text: "Everything in the book", selected: f.herd === "**" }),
+      h("option", { value: "Pregnant", text: "Pregnant", selected: f.herd === "Pregnant" }),
+      hasHome ? ["Penned", "Not penned"].map(function (x) {
+        return h("option", { value: x, text: x, selected: f.herd === x });
+      }) : [],
+      D.herds.map(function (x) { return h("option", { value: x, text: x, selected: f.herd === x }); }));
+    var groupSel = h("select", { onchange: function (e) { f.group = e.target.value; render(); } },
+      h("option", { value: "*", text: "All species" }), groups.map(function (g) { return h("option", { value: g, text: cap(g), selected: f.group === g }); }));
+    var sexSel = h("select", { onchange: function (e) { f.sex = e.target.value; render(); } },
+      [["*", "Both sexes"], ["FEMALE", "Females"], ["MALE", "Males"]].map(function (o) { return h("option", { value: o[0], text: o[1], selected: f.sex === o[0] }); }));
+    var search = h("input", { type: "search", placeholder: "Search name, trait code, colour", value: f.q });
+    search.addEventListener("input", function () { f.q = search.value; drawRows(); });
+    var gone = h("label", { class: "muted" }, h("input", { type: "checkbox", checked: f.gone, onchange: function (e) { f.gone = e.target.checked; render(); } }), " Dead and gone");
+    var count = h("span", { class: "count" });
+    var tbody = h("tbody");
+    var head = h("tr", null, columns.map(function (c) {
+      return h("th", { class: c.num ? "num" : null, "data-dir": state.sort.key === c.key ? state.sort.dir : null, text: c.name,
+        onclick: function () {
+          if (state.sort.key === c.key) state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
+          else { state.sort.key = c.key; state.sort.dir = c.num ? "desc" : "asc"; }
+          render();
+        } });
+    }));
+    function drawRows() {
+      var col = columns.filter(function (c) { return c.key === state.sort.key; })[0] || columns[0];
+      var dir = state.sort.dir === "asc" ? 1 : -1;
+      var rows = visibleAnimals().sort(function (a, b) { var x = col.get(a), y = col.get(b); return (x < y ? -1 : x > y ? 1 : 0) * dir || a.id - b.id; });
+      clear(tbody);
+      rows.forEach(function (a) {
+        tbody.appendChild(h("tr", { class: state.selected === a.id ? "sel" : null, onclick: function () { state.selected = a.id; render(); } },
+          columns.map(function (c) { return h("td", { class: c.num ? "num" : null }, c.cell(a)); })));
+      });
+      count.textContent = rows.length + " shown";
+      if (!rows.length) tbody.appendChild(h("tr", null, h("td", { colspan: columns.length, class: "empty", text: "No animals match." })));
+    }
+    drawRows();
+    root.appendChild(h("div", { class: "layout" },
+      h("div", { class: "card" }, h("div", { class: "filters" }, herdSel, groupSel, sexSel, search, gone, count), dueSoon(),
+        h("div", { class: "scroll" }, h("table", null, h("thead", null, head), tbody))),
+      animalCard()));
+  }
+
+  /** A pregnant female in the deed, or tracked, or anywhere when no Home Area is set (HerdAdvice.expecting). */
+  function expecting(a, now) {
+    return a.status === "ALIVE" && a.sex === "FEMALE" && a.pregnant && (a.tracked || !hasHome || a.inHomeArea);
+  }
+  /** Births whose window begins within two days of the export (HerdAdvice.dueSoon). */
+  function dueSoon() {
+    var now = D.exportedAt, list = D.animals.filter(function (a) {
+      return expecting(a, now) && a.dueTo > now && a.dueFrom - now < 2 * 864e5;
+    }).sort(function (x, y) { return x.dueFrom - y.dueFrom || x.dueTo - y.dueTo; });
+    if (!list.length) return null;
+    return h("div", { class: "due", title: "Births whose window begins within 2 days of the export" }, "Due soon at export: ",
+      list.map(function (a, i) {
+        var d = a.dueFrom <= now ? "now" : a.dueFrom - now < 864e5 ? Math.max(1, Math.floor((a.dueFrom - now) / 36e5)) + " h"
+          : Math.floor((a.dueFrom - now) / 864e5) + "-" + Math.max(1, Math.floor((a.dueTo - now) / 864e5)) + " d";
+        return [i ? ", " : "", animalLink(a.id), " " + d];
+      }));
+  }
+
+  /** "the venerable fat Nanawalking" → "Nanawalking" (HerdBook.bareName); a description ("an aged fat bison") stays. */
+  function bare(name) {
+    var s = name.trim(), prev;
+    do {
+      prev = s;
+      s = s.replace(/^(?:the|an?)\s+/i, "").replace(/^(?:young|adolescent|mature|aged|old|venerable)\s+/i, "")
+        .replace(/^(?:fat|starving|diseased|champion|fierce|angry|raging|slow|alert|greenish|lurking|sly|hardened|scared)\s+/i, "");
+    } while (s !== prev);
+    return /^[A-Z]/.test(s) ? s : name;
+  }
+
+  /** Two generations up: parents, then each parent's own parents when the book knows that parent. */
+  function pedigree(a) {
+    function box(id, name, role, cls) {
+      var p = id !== -10 && byId.has(id) ? byId.get(id) : null;
+      var el = h("div", { class: "ped " + cls + (p || name ? "" : " none") });
+      el.appendChild(h("small", { text: role }));
+      if (p) {
+        el.appendChild(animalLink(p.id));
+        var info = [p.age === "UNKNOWN" ? "" : p.age.toLowerCase(), p.status !== "ALIVE" ? p.status.toLowerCase() : "",
+          p.traitPoints >= 0 ? p.traitPoints + " pts" : ""].filter(Boolean).join(" · ");
+        if (info) el.appendChild(h("small", { text: info }));
+        var c = chips(p.traits); if (c.length) el.appendChild(h("div", null, c));
+      } else el.appendChild(h("span", { class: name ? null : "muted", title: name ? "Not linked to an animal in the book: " + name : null, text: name ? bare(name) : "unknown" }));
+      return el;
+    }
+    var grid = h("div", { class: "pedigree" });
+    [["Mother", a.motherId, a.motherName], ["Father", a.fatherId, a.fatherName]].forEach(function (x, i) {
+      var p = x[1] !== -10 && byId.has(x[1]) ? byId.get(x[1]) : null;
+      var parent = box(x[1], x[2], x[0], "parent");
+      parent.style.gridColumn = "1"; parent.style.gridRow = (i * 2 + 1) + " / span 2";
+      grid.appendChild(parent);
+      [["Grandmother", p ? p.motherId : -10, p ? p.motherName : ""], ["Grandfather", p ? p.fatherId : -10, p ? p.fatherName : ""]].forEach(function (g, j) {
+        var el = box(g[1], g[2], g[0] + " (" + x[0].toLowerCase() + "'s side)", "grand");
+        el.style.gridColumn = "2"; el.style.gridRow = String(i * 2 + j + 1);
+        grid.appendChild(el);
+      });
+    });
+    return grid;
+  }
+
+  /** The Breeds recorded between a mother and a father, and each one's last refusal (PairHistory). */
+  function pairHistory(mo, fa) {
+    var list = D.breedings.filter(function (b) { return b.motherId === mo.id && b.fatherId === fa.id; }).sort(function (x, y) { return y.at - x.at; });
+    var preg = list.filter(function (b) { return b.result === "PREGNANT"; }).length, failed = list.filter(function (b) { return b.result === "FAILED"; }).length;
+    var out = h("div", { class: "pad" });
+    out.appendChild(h("div", { text: list.length ? list.length + " Breed" + (list.length === 1 ? "" : "s") + " together: " + preg + " pregnant, " + failed + " failed" : "Never bred together in Herder's records." }));
+    if (list.length) out.appendChild(h("table", { style: "width:auto" }, h("tbody", null, list.slice(0, 10).map(function (b) {
+      return h("tr", null, h("td", { class: "muted", text: when(b.at) }), h("td", { text: b.result === "PREGNANT" ? "pregnant" : b.result === "FAILED" ? "failed" : "not in the mood" }),
+        h("td", { text: b.breeder }), h("td", null, b.childId !== -10 ? animalLink(b.childId) : ""));
+    }))));
+    [mo, fa].forEach(function (a) {
+      if (a.refusedAt > 0) out.appendChild(h("div", { class: "muted", text: a.label + " last refused " + when(a.refusedAt) + ": " + a.refusalNote }));
+    });
+    return out;
+  }
+
+  function animalCard() {
+    var a = state.selected != null ? byId.get(state.selected) : null;
+    if (!a) return h("div", { class: "card" }, h("div", { class: "empty", text: "Select an animal to see its traits, family and best mates." }));
+    var card = h("div", { class: "card" });
+    card.appendChild(h("h2", { text: a.label }));
+    var parts = [cap(a.age === "UNKNOWN" ? "" : a.age), a.sex === "FEMALE" ? "female" : a.sex === "MALE" ? "male" : "", a.species].filter(Boolean).join(" ");
+    card.appendChild(h("div", { class: "pad muted", text: parts + " · id " + a.id }));
+    card.appendChild(h("div", { class: "pad" }, h("dl", null,
+      a.localLabel ? [h("dt", { text: "In game" }), h("dd", { title: "The label is yours: it is kept only in Herder's herd book", text: a.name || "unnamed" })] : null,
+      h("dt", { text: "Herd" }), h("dd", { text: a.herd || "not in a herd" }),
+      h("dt", { text: "Status" }), h("dd", null, flags(a).length ? flags(a) : "healthy"),
+      a.brand ? [h("dt", { text: "Brand" }), h("dd", { text: a.brand })] : null,
+      a.caredBy ? [h("dt", { text: "Cared for by" }), h("dd", { text: a.caredBy })] : null,
+      a.colour ? [h("dt", { text: "Colour" }), h("dd", { text: a.colour })] : null,
+      children.has(a.id) ? [h("dt", { text: "Offspring" }), h("dd", null, children.get(a.id).map(function (c, i) { return [i ? ", " : "", animalLink(c.id)]; }))] : null,
+      h("dt", { text: "Examined" }), h("dd", { text: a.inspectedAh < 0 ? "never" : when(a.examinedAt) + " at " + num(a.inspectedAh, 1) + " AH" }),
+      a.traitPoints >= 0 ? [h("dt", { text: "Trait points" }), h("dd", { title: "The game's total, which also counts traits the examiner's AH could not show", text: a.traitPoints })] : null,
+      a.refusedAt > 0 ? [h("dt", { text: "Last refused" }), h("dd", { text: when(a.refusedAt) + ": " + a.refusalNote })] : null,
+      a.dueFrom > 0 ? [h("dt", { text: "Due" }), h("dd", { text: new Date(a.dueFrom).toLocaleDateString() + " – " + new Date(a.dueTo).toLocaleDateString() })] : null,
+      a.notes ? [h("dt", { text: "Notes" }), h("dd", { text: a.notes })] : null)));
+
+    card.appendChild(h("h2", { text: "Family tree" }));
+    card.appendChild(pedigree(a));
+
+    var grid = h("div", { class: "traits-grid" }), unknownList = [];
+    traits.slice().sort(function (x, y) { return TIER_ORDER[x.tier] - TIER_ORDER[y.tier] || x.ordinal - y.ordinal; }).forEach(function (t) {
+      if (a.traits.indexOf(t.code) >= 0) {
+        grid.appendChild(h("span", { class: tierClass(t), title: t.effect, text: t.label + (t.rare ? " (rare)" : "") }));
+        grid.appendChild(h("span", { class: "muted", text: values()[t.code] || 0 }));
+      } else if (t.kind !== "NEUTRAL" && !known(a, t)) unknownList.push(t);
+    });
+    card.appendChild(h("h2", { text: "Traits" }));
+    card.appendChild(h("div", { class: "pad" }, grid.childNodes.length ? grid : h("span", { class: "muted", text: a.inspectedAh < 0 ? "Not examined yet." : "None seen." })));
+    if (unknownList.length && a.inspectedAh >= 0) {
+      card.appendChild(h("details", { class: "note" },
+        h("summary", { text: unknownList.length + " traits cannot show at " + num(a.inspectedAh, 1) + " AH and are unknown" }),
+        h("div", { class: "traits-grid", style: "margin-top:6px" }, unknownList.map(function (t) {
+          return [h("span", { title: t.effect, text: t.label + (t.rare ? " (rare)" : "") }), h("span", { text: "shows from " + num(t.visibleFrom, 0) + " AH" })];
+        }))));
+    }
+
+    var mates = h("div", { class: "pad muted", text: "Working out mates…" });
+    card.appendChild(h("h2", { text: "Best mates" }));
+    card.appendChild(mates);
+    if (a.unbreedable) mates.textContent = "Cannot breed: " + a.unbreedable + ".";
+    else setTimeout(function () {
+      var mine = candidates().filter(function (p) { return p[0] === a || p[1] === a; }).map(function (p) { return evaluate(p[0], p[1]); }).sort(order).slice(0, 5);
+      clear(mates); mates.className = "pad";
+      if (!mine.length) { mates.className = "pad muted"; mates.textContent = "No legal mate in the book with these settings."; return; }
+      mates.appendChild(h("table", null, h("tbody", null, mine.map(function (p) {
+        var other = p.mother === a ? p.father : p.mother;
+        return h("tr", { onclick: function () { state.calc = { mother: p.mother.id, father: p.father.id }; state.tab = "calc"; render(); } },
+          h("td", null, other.label), h("td", { class: "num", text: num(p.value, 1) }),
+          h("td", { class: "num" + (p.odds.anyNegative > 0.2 ? " bad" : ""), text: pct(p.odds.anyNegative) + " neg" }),
+          h("td", { text: (p.inbred ? "inbred " : "") + (p.waits.length ? "waits" : "") }));
+      }))));
+    }, 0);
+
+    if (a.history && a.history.length) {
+      card.appendChild(h("h2", { text: "History" }));
+      card.appendChild(h("div", { class: "pad" }, h("table", null, h("tbody", null, a.history.slice().reverse().slice(0, 20).map(function (n) {
+        return h("tr", null, h("td", { class: "muted", text: when(n.at) }), h("td", { text: n.text }));
+      })))));
+    }
+    return card;
+  }
+
+  // ----- pairs tab -----
+  function pairsTab(root) {
+    var card = h("div", { class: "card" });
+    var status = h("div", { class: "pad muted", text: "Working out the odds…" });
+    card.appendChild(status);
+    root.appendChild(card);
+    rank(function (list, done) {
+      if (!list) { status.textContent = "Working out the odds… " + Math.round(done * 100) + "%"; return; }
+      clear(card);
+      if (!list.length) { card.appendChild(h("div", { class: "empty", text: "No legal pairs: needs a grown female and male of one species in a herd (see the settings above)." })); return; }
+      var ready = list.filter(function (p) { return !p.waits.length; }).length;
+      card.appendChild(h("div", { class: "stats" },
+        h("div", { class: "stat" }, h("b", { text: list.length }), h("span", { text: "legal pairs" })),
+        h("div", { class: "stat" }, h("b", { text: ready }), h("span", { text: "ready at export" })),
+        h("div", { class: "stat" }, h("b", { text: HerderModel.slots(opts.ah) }), h("span", { text: "trait slots at " + num(opts.ah, 1) + " AH" }))));
+      var shown = list.slice(0, 300);
+      card.appendChild(h("div", { class: "scroll" }, h("table", null,
+        h("thead", null, h("tr", null, ["#", "Mother", "Father", "Species", "Value", "Negative", "Traits", "Known", "Notes"].map(function (n, i) {
+          return h("th", { class: i === 0 || (i >= 4 && i <= 7) ? "num" : null, text: n });
+        }))),
+        h("tbody", null, shown.map(function (p, i) {
+          return h("tr", { onclick: function () { state.calc = { mother: p.mother.id, father: p.father.id }; state.tab = "calc"; render(); } },
+            h("td", { class: "num muted", text: i + 1 }),
+            h("td", null, p.mother.label, " ", chips(p.mother.traits)),
+            h("td", null, p.father.label, " ", chips(p.father.traits)),
+            h("td", { text: cap(p.mother.group) }),
+            h("td", { class: "num", text: num(p.value, 1) }),
+            h("td", { class: "num" + (p.odds.anyNegative > 0.2 ? " bad" : ""), text: pct(p.odds.anyNegative) }),
+            h("td", { class: "num", text: num(p.odds.expectedTraits, 1) }),
+            h("td", { class: "num", text: pct(p.coverage) }),
+            h("td", null, p.inbred ? h("span", { class: "chip neg", text: "inbred" }) : null, p.waits.map(function (w) { return h("span", { class: "chip warn", text: w }); })));
+        })))));
+      if (list.length > shown.length) card.appendChild(h("div", { class: "note", text: "Showing the best " + shown.length + " of " + list.length + "." }));
+      card.appendChild(h("div", { class: "note", text: "Value is the foal's expected trait value under “" + opts.preset + "”. Known is the share of traits examined on the less-known parent; unknown traits count as absent. Click a pair for every trait's chance." }));
+    });
+  }
+
+  // ----- calculator -----
+  function calcTab(root) {
+    var alive = D.animals.filter(function (a) { return a.status === "ALIVE"; }).sort(function (x, y) { return x.label.localeCompare(y.label); });
+    var fem = alive.filter(function (a) { return a.sex === "FEMALE"; }), mal = alive.filter(function (a) { return a.sex === "MALE"; });
+    if (state.calc.mother == null && fem.length) state.calc.mother = fem[0].id;
+    if (state.calc.father == null && mal.length) state.calc.father = mal[0].id;
+    function sel(list, key) {
+      return h("select", { onchange: function (e) { state.calc[key] = Number(e.target.value); render(); } },
+        list.map(function (a) { return h("option", { value: a.id, text: a.label + " (" + a.species + (a.herd ? ", " + a.herd : "") + ")", selected: state.calc[key] === a.id }); }));
+    }
+    var card = h("div", { class: "card" });
+    card.appendChild(h("div", { class: "calc" }, h("label", { class: "muted" }, "Mother ", sel(fem, "mother")), h("label", { class: "muted" }, "Father ", sel(mal, "father"))));
+    root.appendChild(card);
+    var mo = byId.get(state.calc.mother), fa = byId.get(state.calc.father);
+    if (!mo || !fa) { card.appendChild(h("div", { class: "empty", text: "The book needs a female and a male." })); return; }
+    var warn = [];
+    if (mo.group !== fa.group) warn.push("They are different species and cannot breed.");
+    if (mo.unbreedable) warn.push(mo.label + ": " + mo.unbreedable + ".");
+    if (fa.unbreedable) warn.push(fa.label + ": " + fa.unbreedable + ".");
+    mo.waits.concat(fa.waits).forEach(function (w) { warn.push("At export: " + w + "."); });
+    var p = evaluate(mo, fa);
+    card.appendChild(h("div", { class: "stats" },
+      h("div", { class: "stat" }, h("b", { text: num(p.value, 1) }), h("span", { text: "expected value" })),
+      h("div", { class: "stat" }, h("b", { class: p.odds.anyNegative > 0.2 ? "bad" : null, text: pct(p.odds.anyNegative) }), h("span", { text: "chance of a negative trait" })),
+      h("div", { class: "stat" }, h("b", { text: num(p.odds.expectedTraits, 1) }), h("span", { text: "traits expected, " + p.odds.slots + " slots" })),
+      h("div", { class: "stat" }, h("b", { text: p.inbred ? "yes" : "no" }), h("span", { text: "inbred" })),
+      h("div", { class: "stat" }, h("b", { text: pct(p.coverage) }), h("span", { text: "known on the less-known parent" }))));
+    warn.forEach(function (w) { card.appendChild(h("div", { class: "note bad", text: w })); });
+    card.appendChild(pairHistory(mo, fa));
+    var rows = Object.keys(p.odds.chance).map(Number).sort(function (x, y) { return p.odds.chance[y] - p.odds.chance[x]; });
+    var v = values();
+    card.appendChild(h("table", null,
+      h("thead", null, h("tr", null, h("th", { text: "Trait" }), h("th", { text: "From" }), h("th", { class: "num", text: "Chance" }), h("th", { text: "" }), h("th", { class: "num", text: "Value" }))),
+      h("tbody", null, rows.map(function (o) {
+        var t = traits[o], c = p.odds.chance[o], m = mo.traits.indexOf(t.code) >= 0, f = fa.traits.indexOf(t.code) >= 0;
+        return h("tr", { title: t.text + " – " + t.effect },
+          h("td", { class: tierClass(t), text: t.label + (t.rare ? " (rare)" : "") }),
+          h("td", { class: "muted", text: m && f ? "both" : m ? "mother" : f ? "father" : "new" }),
+          h("td", { class: "num", text: pct(c) }),
+          h("td", null, h("div", { class: "bar" + (t.kind === "NEGATIVE" ? " neg" : "") }, h("span", { style: "width:" + (c * 100).toFixed(1) + "%" }))),
+          h("td", { class: "num", text: v[t.code] || 0 }));
+      }))));
+    card.appendChild(h("div", { class: "note", text: "Traits either parent may carry above its examiner's AH limit are unknown and counted as absent." }));
+  }
+
+  // ----- family -----
+  function familyTab(root) {
+    var inHerd = D.animals.filter(function (a) { return a.tracked; });
+    var byMother = new Map();
+    inHerd.forEach(function (a) { if (a.motherId !== -10 && byId.has(a.motherId)) { if (!byMother.has(a.motherId)) byMother.set(a.motherId, []); byMother.get(a.motherId).push(a); } });
+    var roots = inHerd.filter(function (a) { return !(a.motherId !== -10 && byId.has(a.motherId) && byId.get(a.motherId).tracked); });
+    roots.sort(function (x, y) { return x.group.localeCompare(y.group) || x.label.localeCompare(y.label); });
+    function node(a, depth) {
+      var kids = (byMother.get(a.id) || []).slice().sort(function (x, y) { return x.bornAt - y.bornAt || x.id - y.id; });
+      return h("li", null, h("span", { class: "link", text: a.label, onclick: function () { select(a.id); } }), " ",
+        h("span", { class: "muted", text: (a.sex === "FEMALE" ? "F" : a.sex === "MALE" ? "M" : "?") + " · " + a.species + (a.status !== "ALIVE" ? " · " + a.status.toLowerCase() : "") + (a.fatherId !== -10 || a.fatherName ? " · by " + (label(a.fatherId, a.fatherName) || "?") : "") }),
+        " ", chips(a.traits), kids.length && depth < 30 ? h("ul", null, kids.map(function (k) { return node(k, depth + 1); })) : null);
+    }
+    var card = h("div", { class: "card" }, h("h2", { text: "Descendants by mother" }));
+    card.appendChild(roots.length ? h("div", { class: "pad tree" }, h("ul", null, roots.map(function (r) { return node(r, 0); }))) : h("div", { class: "empty", text: "No herd animals yet." }));
+    root.appendChild(card);
+  }
+
+  // ----- advice -----
+  function adviceTab(root) {
+    var card = h("div", { class: "card" });
+    if (!D.advice.length) card.appendChild(h("div", { class: "empty", text: "Nothing to do at export time." }));
+    var groups = [];
+    D.advice.forEach(function (i) { var g = groups.filter(function (x) { return x.kind === i.kind; })[0]; if (!g) groups.push(g = { kind: i.kind, label: i.label, items: [] }); g.items.push(i); });
+    groups.forEach(function (g) {
+      card.appendChild(h("div", { class: "adv-group" }, h("h3", { text: g.label + " (" + g.items.length + ")" }),
+        h("ul", null, g.items.map(function (i) { return h("li", null, animalLink(i.animalId), ": ", i.text); }))));
+    });
+    card.appendChild(h("div", { class: "note", text: "Advice as WurmHerder worked it out at export, with the “" + D.settings.activePreset + "” values." }));
+    root.appendChild(card);
+  }
+
+  // ----- breedings -----
+  function breedingsTab(root) {
+    var list = D.breedings.slice().sort(function (x, y) { return y.at - x.at; });
+    var card = h("div", { class: "card" });
+    if (!list.length) { card.appendChild(h("div", { class: "empty", text: "No breeding recorded yet." })); root.appendChild(card); return; }
+    var named = list.some(function (b) { return b.breeder; });
+    card.appendChild(h("div", { class: "scroll" }, h("table", null,
+      h("thead", null, h("tr", null, ["When", "Mother", "Father", "Result", named ? "Breeder" : null, "AH", "Foal"].filter(Boolean).map(function (n) { return h("th", { class: n === "AH" ? "num" : null, text: n }); }))),
+      h("tbody", null, list.map(function (b) {
+        return h("tr", null, h("td", { class: "muted", text: when(b.at) }), h("td", null, animalLink(b.motherId)), h("td", null, animalLink(b.fatherId)),
+          h("td", { text: b.result === "PREGNANT" ? "pregnant" : b.result === "NOT_IN_MOOD" ? "not in the mood" : "failed" }),
+          named ? h("td", { text: b.breeder }) : null, h("td", { class: "num", text: num(b.breederAh, 1) }),
+          h("td", null, b.childId !== -10 ? animalLink(b.childId) : ""));
+      })))));
+    root.appendChild(card);
+  }
+
+  // ----- self-check -----
+  function checkTab(root) {
+    var c = D.calibration, card = h("div", { class: "card" }, h("h2", { text: "Predicted vs born" }));
+    if (!c.births) {
+      card.appendChild(h("div", { class: "empty", text: "No examined births yet. Breed in view of WurmHerder, then examine the foal and both parents." }));
+    } else {
+      card.appendChild(h("div", { class: "pad muted", text: c.births + " birth(s). For each trait that was visible on both parents and the foal: the model's average chance, and how often the foal really had it." }));
+      card.appendChild(h("table", null,
+        h("thead", null, h("tr", null, ["Trait was on", "Kind", "Chances", "Predicted", "Born"].map(function (n, i) { return h("th", { class: i >= 2 ? "num" : null, text: n }); }))),
+        h("tbody", null, c.rows.map(function (r) {
+          return h("tr", null, h("td", { text: r.label }), h("td", { text: r.negative ? "negative" : "other" }), h("td", { class: "num", text: r.samples }),
+            h("td", { class: "num", text: pct(r.predicted) }), h("td", { class: "num", text: pct(r.observed) }));
+        }))));
+    }
+    card.appendChild(h("div", { class: "note", text: "Large gaps after many chances mean Wurm Online weighs inheritance differently from the Unlimited rule the model uses." }));
+    root.appendChild(card);
+  }
+
+  // The address remembers the tab and selection: #herd/<id>, #calc/<mother>/<father>, #pairs …
+  (function () {
+    var parts = location.hash.replace(/^#/, "").split("/");
+    if (tabs.some(function (t) { return t[0] === parts[0]; })) state.tab = parts[0];
+    if (parts[0] === "herd" && parts[1]) state.selected = Number(parts[1]);
+    if (parts[0] === "calc" && parts[2]) state.calc = { mother: Number(parts[1]), father: Number(parts[2]) };
+  })();
+  function remember() {
+    var hash = state.tab;
+    if (state.tab === "herd" && state.selected != null) hash += "/" + state.selected;
+    if (state.tab === "calc" && state.calc.mother != null && state.calc.father != null) hash += "/" + state.calc.mother + "/" + state.calc.father;
+    if (location.hash !== "#" + hash) history.replaceState(null, "", "#" + hash);
+  }
+
+  var main = document.getElementById("main");
+  function render() {
+    remember();
+    renderTabs();
+    clear(main);
+    ({ herd: herdTab, pairs: pairsTab, calc: calcTab, family: familyTab, advice: adviceTab, breedings: breedingsTab, check: checkTab })[state.tab](main);
+  }
+  render();
+  }
+})();
+</script>
+</body>
+</html>
