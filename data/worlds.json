@@ -5,9 +5,9 @@
     {
       "world": "xanadu",
       "file": "data/xanadu.json",
-      "exportedAt": 1796855391338,
-      "animals": 46,
-      "modVersion": "0.1.2"
+      "exportedAt": 1797035583276,
+      "animals": 52,
+      "modVersion": "0.1.4"
     }
   ]
 }
