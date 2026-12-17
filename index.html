@@ -577,6 +577,7 @@ footer { color: var(--muted); font-size: 12px; max-width: 1440px; margin: 0 auto
   function flags(a) {
     var out = [];
     if (a.status !== "ALIVE") out.push(h("span", { class: "chip dim", text: a.status.toLowerCase() }));
+    if (a.storedAt > 0) out.push(h("span", { class: "chip dim", text: "in " + (a.group === "chicken" ? "coop" : "cage") }));
     if (a.pregnant) out.push(h("span", { class: "chip warn", text: a.dueFrom > 0 ? "due " + new Date(a.dueFrom).toLocaleDateString() : "pregnant" }));
     a.conditions.forEach(function (c) { out.push(h("span", { class: "chip " + (c === "diseased" || c === "starving" ? "neg" : "dim"), text: c })); });
     if (a.inspectedAh < 0) out.push(h("span", { class: "chip dim", text: "not examined" }));
@@ -616,7 +617,7 @@ footer { color: var(--muted); font-size: 12px; max-width: 1440px; margin: 0 auto
     var f = state.filter;
     var groups = Array.from(new Set(D.animals.map(function (a) { return a.group; }).filter(Boolean))).sort();
     var herdSel = h("select", { onchange: function (e) { f.herd = e.target.value; render(); } },
-      h("option", { value: "*", text: "Tracked animals", selected: f.herd === "*" }),
+      h("option", { value: "*", text: "Your herd", selected: f.herd === "*" }),
       h("option", { value: "**", text: "Everything in the book", selected: f.herd === "**" }),
       h("option", { value: "Pregnant", text: "Pregnant", selected: f.herd === "Pregnant" }),
       hasHome ? ["Penned", "Not penned"].map(function (x) {
@@ -659,7 +660,7 @@ footer { color: var(--muted); font-size: 12px; max-width: 1440px; margin: 0 auto
       animalCard()));
   }
 
-  /** A pregnant female in the deed, or tracked, or anywhere when no Home Area is set (HerdAdvice.expecting). */
+  /** A pregnant female of your herd ("tracked": HerdBook.ours), or anywhere when no herd area is known (HerdAdvice.expecting). */
   function expecting(a, now) {
     return a.status === "ALIVE" && a.sex === "FEMALE" && a.pregnant && (a.tracked || !hasHome || a.inHomeArea);
   }
